@@ -1,6 +1,7 @@
 """Metrics collection and reporting."""
 
 import time
+from numbers import Real
 from collections import defaultdict
 from typing import Dict, List
 from threading import Lock
@@ -19,6 +20,8 @@ class MetricsCollector:
             self._counters[metric] += value
 
     def gauge(self, metric: str, value: float) -> None:
+        if not isinstance(value, Real) or isinstance(value, bool):
+            raise TypeError(f"Gauge value for {metric} must be numeric")
         with self._lock:
             self._gauges[metric] = value
 
@@ -34,9 +37,10 @@ class MetricsCollector:
         with self._lock:
             if metric in self._timers:
                 duration = time.time() - self._timers.pop(metric)
-                self.observe(metric, duration)
-                return duration
-        return 0.0
+                self._histograms[metric].append(duration)
+            else:
+                duration = 0.0
+        return duration
 
     def snapshot(self) -> Dict:
         with self._lock:
