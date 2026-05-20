@@ -22,7 +22,30 @@ class TestMetricsCollector:
         self.metrics.observe("response.time", 1.5)
         snapshot = self.metrics.snapshot()
         assert snapshot["histograms"]["response.time"]["count"] == 2
+        assert snapshot["histograms"]["response.time"]["sum"] == 2.0
         assert snapshot["histograms"]["response.time"]["avg"] == 1.0
+
+    def test_snapshot_computes_histogram_sum_once(self):
+        class CountingSamples(list):
+            def __init__(self, values):
+                super().__init__(values)
+                self.iterations = 0
+
+            def __iter__(self):
+                self.iterations += 1
+                return super().__iter__()
+
+        values = CountingSamples([0.5, 1.5, 3.0])
+        self.metrics._histograms["response.time"] = values
+
+        snapshot = self.metrics.snapshot()
+
+        assert values.iterations == 1
+        assert snapshot["histograms"]["response.time"] == {
+            "count": 3,
+            "sum": 5.0,
+            "avg": pytest.approx(5.0 / 3),
+        }
 
     def test_timer(self):
         self.metrics.start_timer("operation")
