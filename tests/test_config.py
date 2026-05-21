@@ -1,5 +1,6 @@
 import pytest
 from src.common.config import Config
+from src.common.errors import ConfigurationError
 
 
 class TestConfig:
@@ -9,6 +10,19 @@ class TestConfig:
         config = Config(str(config_file))
         assert config.get("app.name") == "test"
         assert config.get("app.port") == 8080
+
+    def test_load_yaml_config(self, tmp_path):
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text("app:\n  name: yaml-test\n  port: 8081\n")
+        config = Config(str(config_file))
+        assert config.get("app.name") == "yaml-test"
+        assert config.get("app.port") == 8081
+
+    def test_load_rejects_unsupported_extension(self, tmp_path):
+        config_file = tmp_path / "config.toml"
+        config_file.write_text("[app]\nname = 'test'\n")
+        with pytest.raises(ConfigurationError, match="Use .json, .yaml, or .yml"):
+            Config(str(config_file))
 
     def test_default_value(self):
         config = Config()

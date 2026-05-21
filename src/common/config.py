@@ -2,7 +2,12 @@
 
 import os
 import json
+from pathlib import Path
 from typing import Any, Dict, Optional
+
+import yaml
+
+from src.common.errors import ConfigurationError
 
 
 class Config:
@@ -13,8 +18,21 @@ class Config:
         self._load_env_overrides()
 
     def load(self, path: str) -> None:
-        with open(path) as f:
-            self._data = json.load(f)
+        config_path = Path(path)
+        suffix = config_path.suffix.lower()
+        with config_path.open() as f:
+            if suffix == ".json":
+                loaded = json.load(f)
+            elif suffix in {".yaml", ".yml"}:
+                loaded = yaml.safe_load(f) or {}
+            else:
+                raise ConfigurationError(
+                    f"Unsupported config file extension '{suffix or '<none>'}'. "
+                    "Use .json, .yaml, or .yml."
+                )
+        if not isinstance(loaded, dict):
+            raise ConfigurationError("Config file must contain a top-level object")
+        self._data = loaded
 
     def _load_env_overrides(self) -> None:
         prefix = "AO_"
