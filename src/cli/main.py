@@ -7,6 +7,9 @@ from src.common.config import Config
 from src.common.logging import configure_logging
 
 
+MAX_LOG_TAIL_LINES = 1000
+
+
 def cli():
     parser = argparse.ArgumentParser(description="Agent Orchestrator CLI")
     parser.add_argument("--config", "-c", help="Path to config file")
@@ -25,9 +28,17 @@ def cli():
 
     logs_parser = subparsers.add_parser("logs", help="View agent logs")
     logs_parser.add_argument("agent_id", help="Agent ID")
-    logs_parser.add_argument("--tail", "-t", type=int, default=50, help="Number of lines")
+    logs_parser.add_argument(
+        "--tail",
+        "-t",
+        type=int,
+        default=50,
+        help=f"Number of lines to fetch (max {MAX_LOG_TAIL_LINES})",
+    )
 
     args = parser.parse_args()
+    if args.command == "logs" and args.tail > MAX_LOG_TAIL_LINES:
+        parser.error(f"logs --tail must be {MAX_LOG_TAIL_LINES} or less")
 
     if args.verbose:
         configure_logging("DEBUG")
